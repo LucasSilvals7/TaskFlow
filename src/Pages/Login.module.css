@@ -1,0 +1,109 @@
+/* Centralização e Container da Tela */
+.container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: #0b131e;
+  padding: 20px;
+}
+
+/* Card Principal do Form */
+.card {
+  background: #1b2a3b;
+  border: 1px solid #1e3a5f;
+  border-radius: 12px;
+  padding: 40px 32px;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Título */
+.card h1 {
+  color: #f5a623;
+  font-size: 1.8rem;
+  margin-bottom: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+/* Formulário e Espaçamento dos Inputs */
+.form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Estilização dos Inputs */
+.form input {
+  width: 100%;
+  background: #0d1b2a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.2s ease-in-out;
+  box-sizing: border-box;
+}
+
+.form input::placeholder {
+  color: #64748b;
+}
+
+.form input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+/* Botão Entrar */
+.btnEntrar {
+  width: 100%;
+  margin-top: 8px;
+  background: #1b5e9a;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.btnEntrar:hover {
+  background: #2563eb;
+}
+
+.btnEntrar:active {
+  transform: scale(0.98);
+}
+.erro {
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid #7f1d1d;
+  border-radius: 6px;
+  padding: 9px 10px;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-7px); }
+  80% { transform: translateX(7px); }
+}
