@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import axios from "axios"; // Importação do axios
 import TarefaItem from "../componentes/TarefaItem";
 import Header from "../componentes/Header";
 import ModalTarefa from "../componentes/ModalTarefa";
@@ -11,15 +12,10 @@ const COLUNAS = [
 ];
 
 function Kanban() {
-  const [tarefas, setTarefas] = useState(() => {
-    try {
-      const salvas = localStorage.getItem("tarefas");
-      return salvas ? JSON.parse(salvas) : [];
-    } catch {
-      return [];
-    }
-  });
+  const URL_API = "https://6a85b9999c451dc67a6411a9.mockapi.io/tarefas";
 
+  const [tarefas, setTarefas] = useState([]);
+  const [carregando, setCarregando] = useState(true);
   const [modalAberto, setModalAberto] = useState(false);
   const [tarefaEditando, setTarefaEditando] = useState(null);
   const [colunaAtiva, setColunaAtiva] = useState("afazer");
@@ -29,26 +25,98 @@ function Kanban() {
     concluido: "todas",
   });
 
+  // 1. Buscar tarefas da API ao carregar o componente (Semelhante ao buscar CEP)
   useEffect(() => {
-    localStorage.setItem("tarefas", JSON.stringify(tarefas));
+    async function carregarTarefas() {
+      try {
+        setCarregando(true);
+        const resposta = await axios.get(URL_API);
+        setTarefas(resposta.data);
+      } catch (erro) {
+        console.error("Erro ao buscar tarefas da API:", erro);
+        alert("Não foi possível carregar as tarefas.");
+      } finally {
+        setCarregando(false);
+      }
+    }
+
+    carregarTarefas();
+  }, []);
+
+  
+  useEffect(() => {
     const pendentes = tarefas.filter((tarefa) => tarefa.coluna !== "concluido").length;
     document.title = pendentes > 0 ? `(${pendentes}) TaskFlow` : "TaskFlow";
   }, [tarefas]);
 
-  const salvarTarefa = (dados) => {
-    if (dados.id) {
+  
+  const salvarTarefa = async (dados) => {
+    try {
+      if (dados.id) {
+        
+        const tarefaAtualizada = {
+          ...dados,
+          concluida: dados.coluna === "concluido",
+        };
+
+        const resposta = await axios.put(`${URL_API}/${dados.id}`, tarefaAtualizada);
+
+        setTarefas((prev) =>
+          prev.map((t) => (t.id === dados.id ? resposta.data : t))
+        );
+      } else {
+        
+        const novaTarefa = {
+          ...dados,
+          coluna: colunaAtiva,
+          concluida: colunaAtiva === "concluido",
+        };
+
+        const resposta = await axios.post(URL_API, novaTarefa);
+
+        
+        setTarefas((prev) => [...prev, resposta.data]);
+      }
+      setModalAberto(false);
+    } catch (erro) {
+      console.error("Erro ao salvar tarefa na API:", erro);
+      alert("Ocorreu um erro ao salvar a tarefa.");
+    }
+  };
+
+  
+  const deletarTarefa = async (id) => {
+    if (!window.confirm("Tem certeza que deseja deletar esta tarefa?")) return;
+
+    try {
+      await axios.delete(`${URL_API}/${id}`);
+      setTarefas((prev) => prev.filter((tarefa) => tarefa.id !== id));
+    } catch (erro) {
+      console.error("Erro ao deletar tarefa:", erro);
+      alert("Ocorreu um erro ao deletar a tarefa.");
+    }
+  };
+
+  
+  const moverTarefa = async (id, novaColuna) => {
+    const tarefaParaAtualizar = tarefas.find((t) => t.id === id);
+    if (!tarefaParaAtualizar) return;
+
+    const dadosAtualizados = {
+      ...tarefaParaAtualizar,
+      coluna: novaColuna,
+      concluida: novaColuna === "concluido",
+    };
+
+    try {
+      const resposta = await axios.put(`${URL_API}/${id}`, dadosAtualizados);
+
       setTarefas((prev) =>
-        prev.map((t) =>
-          t.id === dados.id
-            ? { ...t, ...dados, coluna: t.coluna, concluida: t.coluna === "concluido" }
-            : t
-        )
+        prev.map((tarefa) => (tarefa.id === id ? resposta.data : tarefa))
       );
-    } else {
-      setTarefas((prev) => [
-        ...prev,
-        { ...dados, id: Date.now(), concluida: dados.coluna === "concluido" },
-      ]);
+    } catch (erro) {
+      console.error("Erro ao mover tarefa:", erro);
+      alert("Não foi possível mover a tarefa.");
     }
   };
 
@@ -64,85 +132,74 @@ function Kanban() {
     setModalAberto(true);
   };
 
-  const deletarTarefa = (id) => {
-    if (!window.confirm("Tem certeza que deseja deletar esta tarefa?")) return;
-    setTarefas((prev) => prev.filter((tarefa) => tarefa.id !== id));
-  };
-
-  const moverTarefa = (id, novaColuna) => {
-    setTarefas((prev) =>
-      prev.map((tarefa) =>
-        tarefa.id === id
-          ? { ...tarefa, coluna: novaColuna, concluida: novaColuna === "concluido" }
-          : tarefa
-      )
-    );
-  };
-
   return (
     <>
       <Header titulo="TaskFlow" subtitulo="Gerencie suas tarefas" tarefas={tarefas} />
 
       <main className="container">
-        <div className="kanban">
-          {COLUNAS.map((coluna) => {
-            const filtro = filtros[coluna.id];
-            const totalColuna = tarefas.filter((t) => t.coluna === coluna.id).length;
-            const tarefasDaColuna = tarefas.filter(
-              (tarefa) =>
-                tarefa.coluna === coluna.id &&
-                (filtro === "todas" || tarefa.prioridade === filtro)
-            );
+        {carregando ? (
+          <p className="carregando">Carregando tarefas...</p>
+        ) : (
+          <div className="kanban">
+            {COLUNAS.map((coluna) => {
+              const filtro = filtros[coluna.id];
+              const totalColuna = tarefas.filter((t) => t.coluna === coluna.id).length;
+              const tarefasDaColuna = tarefas.filter(
+                (tarefa) =>
+                  tarefa.coluna === coluna.id &&
+                  (filtro === "todas" || tarefa.prioridade === filtro)
+              );
 
-            return (
-              <div key={coluna.id} className="coluna">
-                <div className="kanban-coluna-header">
-                  <div className="coluna-titulo">
-                    <h2>{coluna.titulo}</h2>
-                    <span className="kanban-contador">{totalColuna}</span>
+              return (
+                <div key={coluna.id} className="coluna">
+                  <div className="kanban-coluna-header">
+                    <div className="coluna-titulo">
+                      <h2>{coluna.titulo}</h2>
+                      <span className="kanban-contador">{totalColuna}</span>
+                    </div>
+                    <button
+                      className="kanban-btn-add"
+                      onClick={() => abrirModalCriar(coluna.id)}
+                      aria-label={`Adicionar tarefa em ${coluna.titulo}`}
+                    >
+                      +
+                    </button>
                   </div>
-                  <button
-                    className="kanban-btn-add"
-                    onClick={() => abrirModalCriar(coluna.id)}
-                    aria-label={`Adicionar tarefa em ${coluna.titulo}`}
+
+                  <select
+                    className="filtro-prioridade"
+                    value={filtro}
+                    onChange={(e) =>
+                      setFiltros((prev) => ({ ...prev, [coluna.id]: e.target.value }))
+                    }
+                    aria-label={`Filtrar ${coluna.titulo} por prioridade`}
                   >
-                    +
-                  </button>
+                    <option value="todas">Todas as prioridades</option>
+                    <option value="alta">Alta</option>
+                    <option value="media">Média</option>
+                    <option value="baixa">Baixa</option>
+                  </select>
+
+                  {tarefasDaColuna.length === 0 ? (
+                    <p className="mensagem-vazia">Nenhuma tarefa</p>
+                  ) : (
+                    <ul>
+                      {tarefasDaColuna.map((tarefa) => (
+                        <TarefaItem
+                          key={tarefa.id}
+                          {...tarefa}
+                          onDeletar={deletarTarefa}
+                          onEditar={() => abrirModalEditar(tarefa)}
+                          onMover={moverTarefa}
+                        />
+                      ))}
+                    </ul>
+                  )}
                 </div>
-
-                <select
-                  className="filtro-prioridade"
-                  value={filtro}
-                  onChange={(e) =>
-                    setFiltros((prev) => ({ ...prev, [coluna.id]: e.target.value }))
-                  }
-                  aria-label={`Filtrar ${coluna.titulo} por prioridade`}
-                >
-                  <option value="todas">Todas as prioridades</option>
-                  <option value="alta">Alta</option>
-                  <option value="media">Média</option>
-                  <option value="baixa">Baixa</option>
-                </select>
-
-                {tarefasDaColuna.length === 0 ? (
-                  <p className="mensagem-vazia">Nenhuma tarefa</p>
-                ) : (
-                  <ul>
-                    {tarefasDaColuna.map((tarefa) => (
-                      <TarefaItem
-                        key={tarefa.id}
-                        {...tarefa}
-                        onDeletar={deletarTarefa}
-                        onEditar={() => abrirModalEditar(tarefa)}
-                        onMover={moverTarefa}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </main>
 
       <ModalTarefa
